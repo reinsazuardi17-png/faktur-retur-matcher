@@ -128,12 +128,17 @@
             transition: all 0.3s ease;
         }
 
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
         .btn-primary {
             background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
             color: white;
         }
 
-        .btn-primary:hover {
+        .btn-primary:hover:not(:disabled) {
             transform: translateY(-2px);
             box-shadow: 0 10px 20px rgba(102, 126, 234, 0.3);
         }
@@ -143,7 +148,7 @@
             color: #667eea;
         }
 
-        .btn-secondary:hover {
+        .btn-secondary:hover:not(:disabled) {
             background: #dee2e6;
         }
 
@@ -152,7 +157,7 @@
             color: white;
         }
 
-        .btn-success:hover {
+        .btn-success:hover:not(:disabled) {
             background: #218838;
             transform: translateY(-2px);
         }
@@ -321,15 +326,6 @@
             100% { transform: rotate(360deg); }
         }
 
-        .pdf-preview {
-            border: 1px solid #ddd;
-            border-radius: 6px;
-            padding: 10px;
-            margin-top: 10px;
-            background: #f8f9fa;
-            font-size: 12px;
-        }
-
         .file-info {
             background: #e7f3ff;
             border-left: 4px solid #2196F3;
@@ -408,7 +404,16 @@
                         <label>Pilih file Excel Retur Pajak *</label>
                         <input type="file" id="excelFile" accept=".xlsx,.xls">
                     </div>
-                    <button class="btn-success" onclick="prosesExcel()" style="width: 100%;">📥 Proses Excel</button>
+                    <button class="btn-primary" onclick="prosesExcel()" style="width: 100%;">📥 Proses Excel</button>
+
+                    <div id="excelStatus" class="file-info" style="display: none; margin-top: 15px;"></div>
+                </div>
+
+                <!-- Process Button -->
+                <div class="section" style="border-top: 2px solid #ddd; padding-top: 20px; margin-top: 30px;">
+                    <button class="btn-success" onclick="prosesMatching()" style="width: 100%; display: none;" id="processBtn">
+                        ⚡ Proses Matching
+                    </button>
                 </div>
 
                 <!-- Clear Storage -->
@@ -461,7 +466,7 @@
                     </div>
 
                     <div id="emptyState" style="text-align: center; padding: 40px; color: #999;">
-                        <p>📁 Upload PDF Faktur & Excel Retur untuk melihat hasil matching</p>
+                        <p>📁 Upload PDF Faktur & Excel Retur, lalu klik Proses Matching</p>
                     </div>
                 </div>
 
@@ -504,6 +509,7 @@
             }
 
             updateFakturList();
+            checkProcessButton();
         }
 
         function clearStorage() {
@@ -519,7 +525,11 @@
                 document.getElementById('resultTable').style.display = 'none';
                 document.getElementById('statsContainer').style.display = 'none';
                 document.getElementById('downloadBtn').style.display = 'none';
+                document.getElementById('processBtn').style.display = 'none';
+                document.getElementById('excelStatus').style.display = 'none';
+                document.getElementById('excelFile').value = '';
                 showAlert('✅ Semua data telah dihapus', 'success');
+                checkProcessButton();
             }
         }
 
@@ -533,34 +543,38 @@
 
             document.getElementById('loadingIndicator').style.display = 'block';
             let extractedCount = 0;
+            let totalItems = 0;
 
             try {
                 for (let file of files) {
-                    const text = await extractPDFText(file);
-                    const fakturData = parseFakturData(text);
+                    const pdfData = await extractPDFText(file);
+                    const fakturList = parseFakturData(pdfData);
                     
-                    if (fakturData) {
+                    fakturList.forEach(fakturData => {
                         // Check if faktur already exists
                         const exists = fakturs.find(f => f.nomorFaktur === fakturData.nomorFaktur);
                         if (!exists) {
                             fakturs.push(fakturData);
                             extractedCount++;
+                            totalItems += fakturData.items.length;
                         }
-                    }
+                    });
                 }
 
                 saveToStorage();
                 updateFakturList();
+                checkProcessButton();
                 document.getElementById('loadingIndicator').style.display = 'none';
                 
                 if (extractedCount > 0) {
-                    showAlert(`✅ Berhasil extract ${extractedCount} faktur dari PDF`, 'success');
+                    showAlert(`✅ Extract ${extractedCount} faktur (${totalItems} item) dari PDF`, 'success');
                 } else {
-                    showAlert('⚠️ Tidak ada faktur baru yang di-extract (mungkin sudah tersimpan)', 'warning');
+                    showAlert('⚠️ Tidak ada faktur baru (mungkin sudah tersimpan)', 'warning');
                 }
             } catch (error) {
                 document.getElementById('loadingIndicator').style.display = 'none';
                 showAlert(`❌ Error: ${error.message}`, 'danger');
+                console.error(error);
             }
         }
 
@@ -570,13 +584,13 @@
                 reader.onload = async (e) => {
                     try {
                         const pdf = await pdfjsLib.getDocument({ data: e.target.result }).promise;
-                        let text = '';
+                        let fullText = '';
                         for (let i = 1; i <= pdf.numPages; i++) {
                             const page = await pdf.getPage(i);
                             const content = await page.getTextContent();
-                            text += content.items.map(item => item.str).join(' ') + '\n';
+                            fullText += content.items.map(item => item.str).join(' ') + '\n';
                         }
-                        resolve(text);
+                        resolve(fullText);
                     } catch (error) {
                         reject(error);
                     }
@@ -586,94 +600,97 @@
         }
 
         function parseFakturData(text) {
-            try {
-                // Extract nomor faktur
-                const nomorMatch = text.match(/Kode dan Nomor Seri Faktur Pajak[:\s]+([0-9.]+)/i);
-                const nomorFaktur = nomorMatch ? nomorMatch[1].trim() : null;
+            const fakturs = [];
+            
+            // Split by "Kode dan Nomor Seri Faktur Pajak" to get individual invoices
+            const invoiceBlocks = text.split(/Kode dan Nomor Seri Faktur Pajak/i);
+            
+            invoiceBlocks.slice(1).forEach(block => {
+                try {
+                    // Extract nomor faktur
+                    const nomorMatch = block.match(/[:;\s]+([0-9.]+)/);
+                    const nomorFaktur = nomorMatch ? nomorMatch[1].trim() : null;
 
-                if (!nomorFaktur) return null;
+                    if (!nomorFaktur) return;
 
-                // Extract tanggal
-                const tanggalMatch = text.match(/(\d{1,2})\s+(Januari|Februari|Maret|April|Mei|Juni|Juli|Agustus|September|Oktober|November|Desember)\s+(\d{4})/i);
-                let tanggalFaktur = '';
-                if (tanggalMatch) {
-                    const months = {
-                        'Januari': '01', 'Februari': '02', 'Maret': '03', 'April': '04',
-                        'Mei': '05', 'Juni': '06', 'Juli': '07', 'Agustus': '08',
-                        'September': '09', 'Oktober': '10', 'November': '11', 'Desember': '12'
-                    };
-                    const day = String(tanggalMatch[1]).padStart(2, '0');
-                    const month = months[tanggalMatch[2]];
-                    const year = tanggalMatch[3];
-                    tanggalFaktur = `${day}/${month}/${year}`;
-                }
+                    // Extract tanggal
+                    const tanggalMatch = block.match(/(\d{1,2})\s+(Januari|Februari|Maret|April|Mei|Juni|Juli|Agustus|September|Oktober|November|Desember)\s+(\d{4})/i);
+                    let tanggalFaktur = '';
+                    if (tanggalMatch) {
+                        const months = {
+                            'Januari': '01', 'Februari': '02', 'Maret': '03', 'April': '04',
+                            'Mei': '05', 'Juni': '06', 'Juli': '07', 'Agustus': '08',
+                            'September': '09', 'Oktober': '10', 'November': '11', 'Desember': '12'
+                        };
+                        const day = String(tanggalMatch[1]).padStart(2, '0');
+                        const month = months[tanggalMatch[2]];
+                        const year = tanggalMatch[3];
+                        tanggalFaktur = `${day}/${month}/${year}`;
+                    }
 
-                // Extract items (simplified - extract amount values)
-                const items = [];
-                const dppMatches = text.match(/Rp\s+([0-9.,]+(?:\s+Rp\s+[0-9.,]+)*)/g);
-                
-                if (dppMatches && dppMatches.length > 0) {
-                    // Try to extract barang names and values
-                    const lines = text.split('\n');
+                    // Extract items dengan pattern "No | Nama Barang | Harga | Quantity | Diskon | Total DPP"
+                    const items = [];
                     
+                    // Find DPP values (usually in format "Rp" followed by numbers)
+                    const dppPattern = /(?:Dasar Pengenaan Pajak|DPP)[:\s]*Rp\s*([0-9.,]+)/gi;
+                    let match;
+                    
+                    // Try to extract line items
+                    const lines = block.split('\n');
                     for (let i = 0; i < lines.length; i++) {
-                        const line = lines[i];
+                        const line = lines[i].trim();
                         
-                        // Look for lines with Rp pattern
-                        if (line.includes('Rp') && line.match(/\d{1,2}$/)) {
-                            // This might be an item line
-                            const prevLine = i > 0 ? lines[i-1] : '';
-                            const namaBarang = prevLine.toUpperCase();
+                        // Look for lines that contain Rp and seem to be item lines
+                        if (line.includes('Rp') && line.match(/^\d+\s+/)) {
+                            const prevLine = i > 0 ? lines[i-1].trim() : '';
                             
-                            if (namaBarang.length > 5) {
-                                const rpMatches = line.match(/Rp\s+([0-9.,]+)/g);
+                            // Extract the item name and DPP
+                            const barangMatch = line.match(/\d+\s+(.+?)\s+Rp/);
+                            const dppMatch = line.match(/Rp\s+([0-9.,]+)(?:\s+Rp|$)/);
+                            
+                            if (barangMatch && dppMatch) {
+                                const namaBarang = barangMatch[1].trim();
+                                const dppValue = parseFloat(dppMatch[1].replace(/\./g, '').replace(',', '.'));
                                 
-                                if (rpMatches && rpMatches.length > 0) {
-                                    const dppValue = rpMatches[rpMatches.length - 1]
-                                        .replace('Rp', '')
-                                        .trim()
-                                        .replace(/\./g, '')
-                                        .replace(',', '.');
-                                    
-                                    const dpp = parseFloat(dppValue) || 0;
-                                    
-                                    if (dpp > 0 && !items.find(it => it.dpp === dpp)) {
-                                        items.push({
-                                            namaBarang: namaBarang.substring(0, 50),
-                                            dpp: dpp,
-                                            hargaSatuan: 0,
-                                            jumlahBarang: 0
-                                        });
-                                    }
+                                if (dppValue > 0 && namaBarang.length > 2) {
+                                    items.push({
+                                        namaBarang: namaBarang.substring(0, 100),
+                                        dpp: dppValue,
+                                        hargaSatuan: 0,
+                                        jumlahBarang: 0
+                                    });
                                 }
                             }
                         }
                     }
-                }
 
-                // Fallback: extract total DPP if items not found
-                if (items.length === 0) {
-                    const totalMatch = text.match(/Dasar Pengenaan Pajak\s+Rp\s+([0-9.,]+)/i);
-                    if (totalMatch) {
-                        const dpp = parseFloat(totalMatch[1].replace(/\./g, '').replace(',', '.'));
-                        items.push({
-                            namaBarang: 'Item',
-                            dpp: dpp,
-                            hargaSatuan: 0,
-                            jumlahBarang: 0
+                    // Fallback: if no items found, extract total DPP
+                    if (items.length === 0) {
+                        const totalDppMatch = block.match(/Dasar Pengenaan Pajak[:\s]+Rp\s+([0-9.,]+)/i);
+                        if (totalDppMatch) {
+                            const dpp = parseFloat(totalDppMatch[1].replace(/\./g, '').replace(',', '.'));
+                            items.push({
+                                namaBarang: 'Item',
+                                dpp: dpp,
+                                hargaSatuan: 0,
+                                jumlahBarang: 0
+                            });
+                        }
+                    }
+
+                    if (items.length > 0) {
+                        fakturs.push({
+                            nomorFaktur,
+                            tanggalFaktur,
+                            items
                         });
                     }
+                } catch (error) {
+                    console.error('Parse block error:', error);
                 }
+            });
 
-                return {
-                    nomorFaktur,
-                    tanggalFaktur,
-                    items: items.length > 0 ? items : []
-                };
-            } catch (error) {
-                console.error('Parse error:', error);
-                return null;
-            }
+            return fakturs;
         }
 
         function updateFakturList() {
@@ -684,7 +701,7 @@
                 return;
             }
 
-            let html = '<div style="margin-top: 15px;"><strong>Faktur Tersimpan:</strong></div>';
+            let html = '<div style="margin-top: 15px;"><strong>Faktur Tersimpan (' + fakturs.length + '):</strong></div>';
             fakturs.forEach((faktur, idx) => {
                 html += `
                     <div class="faktur-item">
@@ -703,6 +720,7 @@
             fakturs.splice(idx, 1);
             saveToStorage();
             updateFakturList();
+            checkProcessButton();
             showAlert('✅ Faktur dihapus', 'success');
         }
 
@@ -711,11 +729,6 @@
             const file = document.getElementById('excelFile').files[0];
             if (!file) {
                 showAlert('❌ Harap pilih file Excel', 'danger');
-                return;
-            }
-
-            if (fakturs.length === 0) {
-                showAlert('❌ Harap upload & extract PDF Faktur terlebih dahulu', 'danger');
                 return;
             }
 
@@ -746,21 +759,34 @@
                     });
 
                     if (returData.length === 0) {
-                        showAlert('❌ Tidak ada data retur yang valid ditemukan', 'danger');
+                        showAlert('❌ Tidak ada data retur yang valid', 'danger');
                         document.getElementById('loadingIndicator').style.display = 'none';
                         return;
                     }
 
+                    document.getElementById('excelStatus').style.display = 'block';
+                    document.getElementById('excelStatus').textContent = `✅ ${returData.length} retur berhasil diproses`;
+
                     saveToStorage();
-                    prosesMatching();
                     document.getElementById('loadingIndicator').style.display = 'none';
-                    showAlert(`✅ Excel diproses: ${returData.length} retur ditemukan`, 'success');
+                    checkProcessButton();
+                    showAlert(`✅ Excel berhasil diproses: ${returData.length} retur`, 'success');
                 } catch (error) {
                     document.getElementById('loadingIndicator').style.display = 'none';
                     showAlert(`❌ Error: ${error.message}`, 'danger');
+                    console.error(error);
                 }
             };
             reader.readAsArrayBuffer(file);
+        }
+
+        function checkProcessButton() {
+            const btn = document.getElementById('processBtn');
+            if (fakturs.length > 0 && returData.length > 0) {
+                btn.style.display = 'block';
+            } else {
+                btn.style.display = 'none';
+            }
         }
 
         // Matching Logic
@@ -769,9 +795,10 @@
             b = String(b).toLowerCase().trim();
             
             if (a === b) return 1;
+            if (a.includes(b) || b.includes(a)) return 0.95;
             
-            const aParts = a.split(' ');
-            const bParts = b.split(' ');
+            const aParts = a.split(/\s+/);
+            const bParts = b.split(/\s+/);
             
             let matches = 0;
             aParts.forEach(aWord => {
@@ -784,56 +811,71 @@
         }
 
         function prosesMatching() {
-            hasilMatching = [];
+            if (fakturs.length === 0) {
+                showAlert('❌ Harap upload PDF Faktur terlebih dahulu', 'danger');
+                return;
+            }
 
-            returData.forEach(retur => {
-                let bestFaktur = null;
-                let bestItem = null;
-                let bestScore = 0;
+            if (returData.length === 0) {
+                showAlert('❌ Harap upload Excel Retur terlebih dahulu', 'danger');
+                return;
+            }
 
-                // Cari faktur terbaik
-                fakturs.forEach(faktur => {
-                    faktur.items.forEach(item => {
-                        const sim = similarity(retur.namaBarang, item.namaBarang);
-                        
-                        if (sim > bestScore) {
-                            bestScore = sim;
-                            bestFaktur = faktur;
-                            bestItem = item;
-                        }
+            document.getElementById('loadingIndicator').style.display = 'block';
+
+            setTimeout(() => {
+                hasilMatching = [];
+
+                returData.forEach(retur => {
+                    let bestFaktur = null;
+                    let bestItem = null;
+                    let bestScore = 0;
+
+                    // Cari faktur terbaik
+                    fakturs.forEach(faktur => {
+                        faktur.items.forEach(item => {
+                            const sim = similarity(retur.namaBarang, item.namaBarang);
+                            
+                            if (sim > bestScore) {
+                                bestScore = sim;
+                                bestFaktur = faktur;
+                                bestItem = item;
+                            }
+                        });
                     });
+
+                    if (bestFaktur && bestScore > 0.3) {
+                        const status = retur.dpp <= bestItem.dpp ? 'Matched' : 'Partial - DPP Exceeds';
+                        const catatan = `Similarity: ${(bestScore * 100).toFixed(0)}%`;
+                        
+                        hasilMatching.push({
+                            kodeBilling: retur.kodeBilling,
+                            namaBarangRetur: retur.namaBarang,
+                            dppRetur: retur.dpp,
+                            nomorFaktur: bestFaktur.nomorFaktur,
+                            namaBarangFaktur: bestItem.namaBarang,
+                            dppFaktur: bestItem.dpp,
+                            status,
+                            catatan
+                        });
+                    } else {
+                        hasilMatching.push({
+                            kodeBilling: retur.kodeBilling,
+                            namaBarangRetur: retur.namaBarang,
+                            dppRetur: retur.dpp,
+                            nomorFaktur: 'NOT FOUND',
+                            namaBarangFaktur: '-',
+                            dppFaktur: 0,
+                            status: 'Not Matched',
+                            catatan: 'Barang tidak ditemukan'
+                        });
+                    }
                 });
 
-                if (bestFaktur && bestScore > 0.3) {
-                    const status = retur.dpp <= bestItem.dpp ? 'Matched' : 'Partial - DPP Exceeds';
-                    const catatan = `Similarity: ${(bestScore * 100).toFixed(0)}%`;
-                    
-                    hasilMatching.push({
-                        kodeBilling: retur.kodeBilling,
-                        namaBarangRetur: retur.namaBarang,
-                        dppRetur: retur.dpp,
-                        nomorFaktur: bestFaktur.nomorFaktur,
-                        namaBarangFaktur: bestItem.namaBarang,
-                        dppFaktur: bestItem.dpp,
-                        status,
-                        catatan
-                    });
-                } else {
-                    hasilMatching.push({
-                        kodeBilling: retur.kodeBilling,
-                        namaBarangRetur: retur.namaBarang,
-                        dppRetur: retur.dpp,
-                        nomorFaktur: 'NOT FOUND',
-                        namaBarangFaktur: '-',
-                        dppFaktur: 0,
-                        status: 'Not Matched',
-                        catatan: 'Barang tidak ditemukan'
-                    });
-                }
-            });
-
-            saveToStorage();
-            tampilkanHasilMatching();
+                saveToStorage();
+                tampilkanHasilMatching();
+                document.getElementById('loadingIndicator').style.display = 'none';
+            }, 500);
         }
 
         function tampilkanHasilMatching() {
