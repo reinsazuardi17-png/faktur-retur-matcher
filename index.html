@@ -1,0 +1,885 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Faktur Retur Matcher</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 32px;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            font-size: 16px;
+            opacity: 0.9;
+        }
+
+        .main-content {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            padding: 30px;
+        }
+
+        .panel {
+            background: #f8f9fa;
+            border-radius: 8px;
+            padding: 20px;
+            border-left: 4px solid #667eea;
+        }
+
+        .panel h2 {
+            font-size: 18px;
+            margin-bottom: 15px;
+            color: #333;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .section {
+            margin-bottom: 25px;
+        }
+
+        .section h3 {
+            font-size: 14px;
+            color: #667eea;
+            font-weight: 600;
+            margin-bottom: 12px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .form-group {
+            margin-bottom: 12px;
+        }
+
+        label {
+            display: block;
+            font-size: 13px;
+            font-weight: 500;
+            margin-bottom: 6px;
+            color: #555;
+        }
+
+        input[type="text"],
+        input[type="number"],
+        input[type="date"],
+        input[type="file"],
+        select {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            font-size: 13px;
+            font-family: inherit;
+        }
+
+        input[type="text"]:focus,
+        input[type="number"]:focus,
+        input[type="date"]:focus,
+        input[type="file"]:focus,
+        select:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        .button-group {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
+        }
+
+        button {
+            flex: 1;
+            padding: 12px 20px;
+            border: none;
+            border-radius: 6px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(102, 126, 234, 0.3);
+        }
+
+        .btn-secondary {
+            background: #e9ecef;
+            color: #667eea;
+        }
+
+        .btn-secondary:hover {
+            background: #dee2e6;
+        }
+
+        .btn-success {
+            background: #28a745;
+            color: white;
+        }
+
+        .btn-success:hover {
+            background: #218838;
+            transform: translateY(-2px);
+        }
+
+        .btn-danger {
+            background: #dc3545;
+            color: white;
+            padding: 6px 12px;
+            font-size: 12px;
+        }
+
+        .btn-danger:hover {
+            background: #c82333;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+            font-size: 13px;
+        }
+
+        th {
+            background: #667eea;
+            color: white;
+            padding: 12px;
+            text-align: left;
+            font-weight: 600;
+        }
+
+        td {
+            padding: 10px;
+            border-bottom: 1px solid #ddd;
+        }
+
+        tr:hover {
+            background: #f0f0f0;
+        }
+
+        .table-container {
+            overflow-x: auto;
+            max-height: 400px;
+            overflow-y: auto;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+        }
+
+        .alert {
+            padding: 15px;
+            border-radius: 6px;
+            margin-bottom: 15px;
+            font-size: 14px;
+            display: none;
+        }
+
+        .alert.show {
+            display: block;
+        }
+
+        .alert-success {
+            background: #d4edda;
+            color: #155724;
+            border-left: 4px solid #28a745;
+        }
+
+        .alert-danger {
+            background: #f8d7da;
+            color: #721c24;
+            border-left: 4px solid #dc3545;
+        }
+
+        .alert-info {
+            background: #d1ecf1;
+            color: #0c5460;
+            border-left: 4px solid #17a2b8;
+        }
+
+        .alert-warning {
+            background: #fff3cd;
+            color: #856404;
+            border-left: 4px solid #ffc107;
+        }
+
+        .right-panel {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .result-panel {
+            flex: 1;
+            overflow-y: auto;
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .stat-box {
+            background: white;
+            padding: 15px;
+            border-radius: 6px;
+            text-align: center;
+            border: 1px solid #ddd;
+        }
+
+        .stat-box .number {
+            font-size: 24px;
+            font-weight: bold;
+            color: #667eea;
+        }
+
+        .stat-box .label {
+            font-size: 12px;
+            color: #999;
+            margin-top: 5px;
+        }
+
+        .status-matched {
+            background: #d4edda;
+            color: #155724;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .status-partial {
+            background: #fff3cd;
+            color: #856404;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .status-not-matched {
+            background: #f8d7da;
+            color: #721c24;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .input-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 20px;
+        }
+
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 10px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .pdf-preview {
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            padding: 10px;
+            margin-top: 10px;
+            max-height: 200px;
+            overflow: auto;
+            background: #f8f9fa;
+            font-size: 12px;
+        }
+
+        @media (max-width: 1024px) {
+            .main-content {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .input-table-container {
+            max-height: 300px;
+            overflow-y: auto;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📊 Faktur Retur Matcher</h1>
+            <p>Aplikasi matching Retur Pajak ke Faktur Pajak</p>
+        </div>
+
+        <div class="main-content">
+            <!-- LEFT PANEL: INPUT -->
+            <div class="panel">
+                <h2>📝 Input Data</h2>
+
+                <div class="alert alert-info" id="infoAlert"></div>
+
+                <!-- Faktur Pajak Section -->
+                <div class="section">
+                    <h3>Faktur Pajak</h3>
+                    
+                    <div class="form-group">
+                        <label>Upload PDF Faktur (untuk reference)</label>
+                        <input type="file" id="pdfFile" accept=".pdf">
+                    </div>
+
+                    <div id="pdfPreview" class="pdf-preview" style="display: none;"></div>
+
+                    <div class="form-group">
+                        <label>Nomor Faktur Pajak *</label>
+                        <input type="text" id="nomorFaktur" placeholder="Contoh: 040.025.000.10.054644">
+                    </div>
+
+                    <div class="form-group">
+                        <label>Tanggal Faktur *</label>
+                        <input type="date" id="tanggalFaktur">
+                    </div>
+
+                    <h3 style="margin-top: 20px;">Item Barang</h3>
+                    <div class="form-group">
+                        <label>Nama Barang *</label>
+                        <input type="text" id="namaBarang" placeholder="Contoh: SEGAR SARI FRENTA STRAWBERRY">
+                    </div>
+
+                    <div class="input-row">
+                        <div class="form-group">
+                            <label>Harga Satuan (Rp) *</label>
+                            <input type="number" id="hargaSatuan" placeholder="0" step="0.01">
+                        </div>
+                        <div class="form-group">
+                            <label>Jumlah Barang *</label>
+                            <input type="number" id="jumlahBarang" placeholder="0" step="0.01">
+                        </div>
+                    </div>
+
+                    <div class="input-row">
+                        <div class="form-group">
+                            <label>Diskon (Rp)</label>
+                            <input type="number" id="diskon" placeholder="0" step="0.01" value="0">
+                        </div>
+                        <div class="form-group">
+                            <label>DPP (Rp) *</label>
+                            <input type="number" id="dpp" placeholder="0" step="0.01" readonly>
+                        </div>
+                    </div>
+
+                    <div class="button-group">
+                        <button class="btn-secondary" onclick="hitungDPP()">📐 Hitung DPP</button>
+                        <button class="btn-primary" onclick="tambahBarang()">➕ Tambah Barang</button>
+                    </div>
+
+                    <div class="table-container" style="margin-top: 15px;" id="fakturTableContainer" style="display: none;">
+                        <table id="fakturTable">
+                            <thead>
+                                <tr>
+                                    <th>Nama Barang</th>
+                                    <th>Harga Satuan</th>
+                                    <th>Jumlah</th>
+                                    <th>DPP</th>
+                                    <th>Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody id="fakturTableBody"></tbody>
+                        </table>
+                    </div>
+
+                    <div class="button-group" style="margin-top: 15px;">
+                        <button class="btn-success" onclick="simpanFaktur()">💾 Simpan Faktur</button>
+                    </div>
+
+                    <div class="table-container" style="margin-top: 15px;">
+                        <table id="daftarFakturTable">
+                            <thead>
+                                <tr>
+                                    <th>Nomor Faktur</th>
+                                    <th>Tanggal</th>
+                                    <th>Item</th>
+                                    <th>Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody id="daftarFakturBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Excel Retur Section -->
+                <div class="section" style="margin-top: 30px; border-top: 2px solid #ddd; padding-top: 20px;">
+                    <h3>Upload Excel Retur</h3>
+                    <div class="form-group">
+                        <label>File Excel Retur Pajak *</label>
+                        <input type="file" id="excelFile" accept=".xlsx,.xls">
+                    </div>
+                    <button class="btn-primary" onclick="prosesExcel()" style="width: 100%;">📥 Proses Excel</button>
+                </div>
+            </div>
+
+            <!-- RIGHT PANEL: HASIL -->
+            <div class="right-panel">
+                <div class="panel result-panel">
+                    <h2>📊 Hasil Matching</h2>
+
+                    <div id="statsContainer" class="stats" style="display: none;">
+                        <div class="stat-box">
+                            <div class="number" id="totalRetur">0</div>
+                            <div class="label">Total Retur</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="number" id="totalMatched">0</div>
+                            <div class="label">Matched</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="number" id="totalUnmatched">0</div>
+                            <div class="label">Unmatched</div>
+                        </div>
+                    </div>
+
+                    <div id="resultTable" style="display: none;">
+                        <div class="table-container">
+                            <table id="hasilMatchingTable">
+                                <thead>
+                                    <tr>
+                                        <th>Kode Billing</th>
+                                        <th>Barang Retur</th>
+                                        <th>DPP Retur</th>
+                                        <th>Nomor Faktur</th>
+                                        <th>Status</th>
+                                        <th>Catatan</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="hasilMatchingBody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div id="loadingIndicator" class="loading">
+                        <div class="spinner"></div>
+                        <p>Sedang memproses data...</p>
+                    </div>
+
+                    <div id="emptyState" style="text-align: center; padding: 40px; color: #999;">
+                        <p>Upload Excel Retur untuk melihat hasil matching</p>
+                    </div>
+                </div>
+
+                <button class="btn-success" onclick="downloadExcel()" style="width: 100%; margin-top: 15px; display: none;" id="downloadBtn">⬇️ Download Hasil Excel</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Data storage
+        let fakturs = [];
+        let returData = [];
+        let hasilMatching = [];
+
+        // Hitung DPP otomatis
+        function hitungDPP() {
+            const hargaSatuan = parseFloat(document.getElementById('hargaSatuan').value) || 0;
+            const jumlahBarang = parseFloat(document.getElementById('jumlahBarang').value) || 0;
+            const diskon = parseFloat(document.getElementById('diskon').value) || 0;
+            
+            const dpp = (hargaSatuan * jumlahBarang) - diskon;
+            document.getElementById('dpp').value = dpp.toFixed(2);
+        }
+
+        // Tambah barang ke tabel temporary
+        function tambahBarang() {
+            const namaBarang = document.getElementById('namaBarang').value.trim();
+            const hargaSatuan = parseFloat(document.getElementById('hargaSatuan').value) || 0;
+            const jumlahBarang = parseFloat(document.getElementById('jumlahBarang').value) || 0;
+            const dpp = parseFloat(document.getElementById('dpp').value) || 0;
+
+            if (!namaBarang || hargaSatuan <= 0 || jumlahBarang <= 0) {
+                showAlert('Harap isi semua field barang', 'danger');
+                return;
+            }
+
+            // Tampilkan tabel
+            document.getElementById('fakturTableContainer').style.display = 'block';
+
+            // Tambah ke tabel
+            const tbody = document.getElementById('fakturTableBody');
+            const row = tbody.insertRow();
+            row.innerHTML = `
+                <td>${namaBarang}</td>
+                <td>${hargaSatuan.toLocaleString('id-ID')}</td>
+                <td>${jumlahBarang.toLocaleString('id-ID')}</td>
+                <td>${dpp.toLocaleString('id-ID')}</td>
+                <td><button class="btn-danger" onclick="hapusBarang(this)">Hapus</button></td>
+            `;
+
+            // Clear input
+            document.getElementById('namaBarang').value = '';
+            document.getElementById('hargaSatuan').value = '';
+            document.getElementById('jumlahBarang').value = '';
+            document.getElementById('diskon').value = '0';
+            document.getElementById('dpp').value = '';
+        }
+
+        function hapusBarang(btn) {
+            btn.parentElement.parentElement.remove();
+            if (document.getElementById('fakturTableBody').children.length === 0) {
+                document.getElementById('fakturTableContainer').style.display = 'none';
+            }
+        }
+
+        // Simpan Faktur
+        function simpanFaktur() {
+            const nomorFaktur = document.getElementById('nomorFaktur').value.trim();
+            const tanggalFaktur = document.getElementById('tanggalFaktur').value;
+
+            if (!nomorFaktur || !tanggalFaktur) {
+                showAlert('Harap isi nomor dan tanggal faktur', 'danger');
+                return;
+            }
+
+            const rows = document.getElementById('fakturTableBody').children;
+            if (rows.length === 0) {
+                showAlert('Harap tambah minimal 1 barang', 'danger');
+                return;
+            }
+
+            // Extract items dari tabel
+            const items = [];
+            rows.forEach(row => {
+                const cells = row.cells;
+                items.push({
+                    namaBarang: cells[0].textContent,
+                    hargaSatuan: parseFloat(cells[1].textContent.replace(/\./g, '').replace(',', '.')),
+                    jumlahBarang: parseFloat(cells[2].textContent.replace(/\./g, '').replace(',', '.')),
+                    dpp: parseFloat(cells[3].textContent.replace(/\./g, '').replace(',', '.'))
+                });
+            });
+
+            // Simpan ke fakturs
+            fakturs.push({
+                nomorFaktur,
+                tanggalFaktur,
+                items
+            });
+
+            // Tampilkan di daftar
+            updateDaftarFaktur();
+            
+            // Reset form
+            document.getElementById('nomorFaktur').value = '';
+            document.getElementById('tanggalFaktur').value = '';
+            document.getElementById('fakturTableContainer').style.display = 'none';
+            document.getElementById('fakturTableBody').innerHTML = '';
+
+            showAlert(`✅ Faktur ${nomorFaktur} berhasil disimpan!`, 'success');
+        }
+
+        function updateDaftarFaktur() {
+            const tbody = document.getElementById('daftarFakturBody');
+            tbody.innerHTML = '';
+
+            fakturs.forEach((faktur, idx) => {
+                const row = tbody.insertRow();
+                row.innerHTML = `
+                    <td>${faktur.nomorFaktur}</td>
+                    <td>${new Date(faktur.tanggalFaktur).toLocaleDateString('id-ID')}</td>
+                    <td>${faktur.items.length} item</td>
+                    <td><button class="btn-danger" onclick="hapusFaktur(${idx})">Hapus</button></td>
+                `;
+            });
+        }
+
+        function hapusFaktur(idx) {
+            fakturs.splice(idx, 1);
+            updateDaftarFaktur();
+            showAlert('✅ Faktur dihapus', 'success');
+        }
+
+        // Proses Excel
+        function prosesExcel() {
+            const file = document.getElementById('excelFile').files[0];
+            if (!file) {
+                showAlert('Harap pilih file Excel', 'danger');
+                return;
+            }
+
+            if (fakturs.length === 0) {
+                showAlert('Harap input minimal 1 faktur terlebih dahulu', 'danger');
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, { type: 'array' });
+                    const sheetName = workbook.SheetNames[0];
+                    const sheet = workbook.Sheets[sheetName];
+                    const rows = XLSX.utils.sheet_to_json(sheet);
+
+                    returData = [];
+                    rows.forEach(row => {
+                        const kodeBilling = String(row['BillDoc'] || '').trim();
+                        const namaBarang = String(row['Material nm'] || '').trim();
+                        const dpp = parseFloat(row['NET VALUE'] || 0);
+
+                        if (kodeBilling && namaBarang && dpp > 0) {
+                            returData.push({
+                                kodeBilling,
+                                namaBarang,
+                                dpp
+                            });
+                        }
+                    });
+
+                    if (returData.length === 0) {
+                        showAlert('Tidak ada data retur yang valid ditemukan', 'danger');
+                        return;
+                    }
+
+                    prosesMatching();
+                    showAlert(`✅ Excel berhasil diproses: ${returData.length} retur ditemukan`, 'success');
+                } catch (error) {
+                    showAlert(`❌ Error: ${error.message}`, 'danger');
+                }
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        // Matching Logic
+        function similarity(a, b) {
+            a = String(a).toLowerCase();
+            b = String(b).toLowerCase();
+            
+            let matches = 0;
+            for (let i = 0; i < Math.min(a.length, b.length); i++) {
+                if (a[i] === b[i]) matches++;
+            }
+            return matches / Math.max(a.length, b.length);
+        }
+
+        function prosesMatching() {
+            hasilMatching = [];
+            const usedFakturs = new Set();
+
+            returData.forEach(retur => {
+                let bestFaktur = null;
+                let bestItem = null;
+                let bestScore = 0;
+
+                // Cari faktur terbaik
+                fakturs.forEach((faktur, fIdx) => {
+                    faktur.items.forEach((item, iIdx) => {
+                        const sim = similarity(retur.namaBarang, item.namaBarang);
+                        
+                        // Check if DPP valid
+                        if (retur.dpp <= item.dpp && sim > bestScore) {
+                            bestScore = sim;
+                            bestFaktur = faktur;
+                            bestItem = item;
+                        }
+                    });
+                });
+
+                // If not found, try partial match
+                if (!bestFaktur) {
+                    fakturs.forEach((faktur, fIdx) => {
+                        faktur.items.forEach((item, iIdx) => {
+                            const sim = similarity(retur.namaBarang, item.namaBarang);
+                            if (sim > bestScore) {
+                                bestScore = sim;
+                                bestFaktur = faktur;
+                                bestItem = item;
+                            }
+                        });
+                    });
+                }
+
+                if (bestFaktur && bestScore > 0.5) {
+                    const status = retur.dpp <= bestItem.dpp ? 'Matched' : 'Partial - DPP Exceeds';
+                    const catatan = `Similarity: ${(bestScore * 100).toFixed(0)}%`;
+                    
+                    hasilMatching.push({
+                        kodeBilling: retur.kodeBilling,
+                        namaBarangRetur: retur.namaBarang,
+                        dppRetur: retur.dpp,
+                        nomorFaktur: bestFaktur.nomorFaktur,
+                        namaBarangFaktur: bestItem.namaBarang,
+                        dppFaktur: bestItem.dpp,
+                        status,
+                        catatan
+                    });
+                } else {
+                    hasilMatching.push({
+                        kodeBilling: retur.kodeBilling,
+                        namaBarangRetur: retur.namaBarang,
+                        dppRetur: retur.dpp,
+                        nomorFaktur: 'NOT FOUND',
+                        namaBarangFaktur: '-',
+                        dppFaktur: 0,
+                        status: 'Not Matched',
+                        catatan: 'Barang tidak ditemukan'
+                    });
+                }
+            });
+
+            tampilkanHasilMatching();
+        }
+
+        function tampilkanHasilMatching() {
+            document.getElementById('emptyState').style.display = 'none';
+            document.getElementById('statsContainer').style.display = 'grid';
+            document.getElementById('resultTable').style.display = 'block';
+
+            const tbody = document.getElementById('hasilMatchingBody');
+            tbody.innerHTML = '';
+
+            let matched = 0, unmatched = 0;
+
+            hasilMatching.forEach(result => {
+                const row = tbody.insertRow();
+                const statusClass = result.status === 'Matched' ? 'status-matched' : 
+                                  result.status === 'Partial - DPP Exceeds' ? 'status-partial' : 'status-not-matched';
+                
+                if (result.status === 'Matched') matched++;
+                else unmatched++;
+
+                row.innerHTML = `
+                    <td>${result.kodeBilling}</td>
+                    <td>${result.namaBarangRetur}</td>
+                    <td>${result.dppRetur.toLocaleString('id-ID')}</td>
+                    <td>${result.nomorFaktur}</td>
+                    <td><span class="${statusClass}">${result.status}</span></td>
+                    <td>${result.catatan}</td>
+                `;
+            });
+
+            document.getElementById('totalRetur').textContent = hasilMatching.length;
+            document.getElementById('totalMatched').textContent = matched;
+            document.getElementById('totalUnmatched').textContent = unmatched;
+
+            document.getElementById('downloadBtn').style.display = 'block';
+        }
+
+        // Download Excel
+        function downloadExcel() {
+            if (hasilMatching.length === 0) {
+                showAlert('Tidak ada data untuk didownload', 'danger');
+                return;
+            }
+
+            // Prepare data
+            const data = hasilMatching.map(result => ({
+                'Kode Billing': result.kodeBilling,
+                'Nama Barang Retur': result.namaBarangRetur,
+                'DPP Retur': result.dppRetur,
+                'Nomor Faktur Pajak': result.nomorFaktur,
+                'Nama Barang Faktur': result.namaBarangFaktur,
+                'DPP Faktur': result.dppFaktur,
+                'Status': result.status,
+                'Catatan': result.catatan
+            }));
+
+            // Create worksheet
+            const ws = XLSX.utils.json_to_sheet(data);
+            ws['!cols'] = [
+                { wch: 15 },
+                { wch: 25 },
+                { wch: 15 },
+                { wch: 20 },
+                { wch: 25 },
+                { wch: 15 },
+                { wch: 20 },
+                { wch: 30 }
+            ];
+
+            // Create workbook
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, 'Matching Result');
+
+            // Download
+            XLSX.writeFile(wb, 'hasil_matching_faktur_retur.xlsx');
+            showAlert('✅ File berhasil didownload', 'success');
+        }
+
+        // Show Alert
+        function showAlert(message, type) {
+            const alert = document.getElementById('infoAlert');
+            alert.textContent = message;
+            alert.className = `alert show alert-${type}`;
+            setTimeout(() => {
+                alert.classList.remove('show');
+            }, 3000);
+        }
+
+        // Handle PDF upload
+        document.getElementById('pdfFile').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                const preview = document.getElementById('pdfPreview');
+                preview.innerHTML = `📄 ${file.name} (${(file.size / 1024 / 1024).toFixed(2)} MB)`;
+                preview.style.display = 'block';
+            }
+        });
+
+        // Auto calculate DPP on input change
+        ['hargaSatuan', 'jumlahBarang', 'diskon'].forEach(id => {
+            document.getElementById(id).addEventListener('change', hitungDPP);
+        });
+    </script>
+</body>
+</html>
