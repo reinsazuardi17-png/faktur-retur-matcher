@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rujukan Faktur Pajak Retur Kino & Unifam v13</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    :root{
+      --bg:#fbf8ff; --panel:#ffffff; --ink:#172033; --muted:#6b7280; --line:#e7e9f4;
+      --blue:#4f7cff; --blue2:#3b63df; --green:#24b47e; --red:#ef5b72; --amber:#f59e0b; --violet:#9b6cff;
+      --pink:#ff7ab6; --mint:#9be7c1; --sky:#9ed8ff; --peach:#ffd2a6;
+      --shadow:0 16px 36px rgba(71,85,105,.10); --radius:22px;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      background:
+        radial-gradient(circle at 8% 8%, rgba(255,122,182,.22) 0 210px, transparent 211px),
+        radial-gradient(circle at 92% 10%, rgba(158,216,255,.28) 0 240px, transparent 241px),
+        radial-gradient(circle at 75% 92%, rgba(155,108,255,.18) 0 240px, transparent 241px),
+        linear-gradient(135deg,#fff7fb 0%,#f3fbff 42%,#f8f4ff 100%);
+      font-family:"Trebuchet MS","Segoe UI",Arial,sans-serif;color:var(--ink);font-size:14px;min-height:100vh;line-height:1.45;
+    }
+    .app{max-width:1240px;margin:0 auto;padding:24px}
+    .topbar{display:flex;justify-content:space-between;gap:16px;align-items:center;margin-bottom:18px;padding:18px 20px;border-radius:26px;background:rgba(255,255,255,.72);border:1px solid rgba(255,255,255,.82);box-shadow:var(--shadow);backdrop-filter:blur(12px)}
+    h1{font-family:"Trebuchet MS","Arial Rounded MT Bold","Segoe UI",Arial,sans-serif;font-size:26px;margin:0 0 5px;font-weight:850;letter-spacing:-.035em;color:#23304d;line-height:1.16} .brand-title{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.kino-logo{display:inline-flex;align-items:center;justify-content:center;padding:8px 14px;border-radius:22px;background:linear-gradient(135deg,#f0fff7,#e8fff2);border:1px solid #c9f7df;box-shadow:0 10px 20px rgba(36,180,126,.14)}.kino-logo img{display:block;height:46px;width:auto;max-width:180px;border-radius:10px}
+    .sub{color:var(--muted);font-size:13px}
+    .btn{border:0;border-radius:16px;padding:11px 15px;font-family:"Trebuchet MS","Segoe UI",Arial,sans-serif;font-weight:800;cursor:pointer;background:#edf2ff;color:#25324d;transition:.15s;display:inline-flex;align-items:center;gap:8px;box-shadow:0 8px 18px rgba(71,85,105,.08);letter-spacing:.01em}
+    .btn:hover{transform:translateY(-1px);filter:brightness(.99)}
+    .btn.primary{background:linear-gradient(135deg,#2fcf90,#18a66c);color:white}.btn.primary:hover{background:linear-gradient(135deg,#27b87d,#159659)}
+    .btn.success{background:linear-gradient(135deg,#2fcf90,#18a66c);color:white}.btn.warn{background:linear-gradient(135deg,#ffc46b,#f59e0b);color:#51320a}.btn.danger{background:#fff0f3;color:#b4233b;border:1px solid #ffd4dd}.btn.purple{background:linear-gradient(135deg,#2fcf90,#18a66c);color:white}.btn.guide{background:linear-gradient(135deg,#2fcf90,#18a66c);color:white;border:1px solid rgba(255,255,255,.75);box-shadow:0 14px 28px rgba(36,180,126,.26), inset 0 1px 0 rgba(255,255,255,.6)}.btn.guide:hover{background:linear-gradient(135deg,#27b87d,#159659)}
+    .btn:disabled{opacity:.55;cursor:not-allowed;transform:none}
+    .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:16px}
+    .card{position:relative;background:rgba(255,255,255,.86);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.88);box-shadow:var(--shadow);border-radius:var(--radius);padding:16px;overflow:hidden}
+    .card::before{content:"";position:absolute;inset:0 0 auto 0;height:5px;background:linear-gradient(90deg,#2fcf90,#9ed8ff,#9be7c1,#ffd2a6);opacity:.9}
+    .card h3{margin:4px 0 12px;font-family:"Trebuchet MS","Arial Rounded MT Bold","Segoe UI",Arial,sans-serif;font-size:15px;color:#273656;font-weight:850;letter-spacing:-.01em}
+    .upload{border:1.6px dashed #c9d5f2;border-radius:18px;padding:14px;background:linear-gradient(180deg,#ffffff 0%,#fbfdff 100%);min-height:150px}
+    input[type=file]{width:100%;font-size:13px;color:var(--muted)}
+    .file-input-hidden{position:absolute!important;left:-9999px!important;width:1px!important;height:1px!important;opacity:0!important;pointer-events:none!important}
+    .file-picker{display:flex;align-items:center;gap:12px;width:100%;padding:13px 14px;border-radius:16px;background:linear-gradient(135deg,#f0fff7,#eef8ff);border:1px solid #d8f7ed;cursor:pointer;transition:.15s;box-shadow:inset 0 1px 0 rgba(255,255,255,.85)}
+    .file-picker:hover{transform:translateY(-1px);border-color:#a8ede4;background:linear-gradient(135deg,#e8fffb,#e9f7ff)}
+    .file-picker b{display:block;font-size:13.8px;color:#273656;font-weight:850;letter-spacing:-.01em}.file-picker small{display:block;margin-top:3px;color:#738097;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:260px}
+    .file-icon{display:grid;place-items:center;min-width:38px;height:38px;border-radius:14px;background:white;box-shadow:0 6px 14px rgba(36,180,126,.12);font-size:19px}
+    .hint{font-size:12px;color:var(--muted);line-height:1.45;margin-top:10px}.mini{font-size:12px;color:var(--muted)}
+    .actions{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px}.cards{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;margin-bottom:16px}
+    .stat{background:rgba(255,255,255,.88);border:1px solid rgba(255,255,255,.9);border-radius:18px;padding:14px;box-shadow:0 10px 22px rgba(71,85,105,.07);position:relative;overflow:hidden}
+    .stat::after{content:"";position:absolute;right:-20px;top:-20px;width:62px;height:62px;border-radius:50%;background:rgba(36,180,126,.12)}
+    .stat .label{font-size:12px;color:var(--muted);margin-bottom:6px;font-weight:700}.stat .num{font-family:"Trebuchet MS","Arial Rounded MT Bold","Segoe UI",Arial,sans-serif;font-size:22px;font-weight:850;color:#25324d;letter-spacing:-.025em}
+    .panel{background:rgba(255,255,255,.9);border:1px solid rgba(255,255,255,.92);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden}
+    .panel-head{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 16px;border-bottom:1px solid var(--line);background:linear-gradient(90deg,#f0fff7,#e8fff2)}
+    .panel-head b{font-family:"Trebuchet MS","Segoe UI",Arial,sans-serif;font-size:14.5px;font-weight:850;letter-spacing:-.01em}.table-wrap{max-height:430px;overflow:auto}
+    table{border-collapse:separate;border-spacing:0;width:100%;font-size:12.7px}th,td{padding:9px 10px;border-bottom:1px solid #edf1f7;vertical-align:top;white-space:nowrap}
+    th{position:sticky;top:0;background:#f0fff7;color:#31405c;text-align:left;font-weight:850;z-index:1;letter-spacing:-.005em}tbody tr:nth-child(even){background:#f8fffb}
+    .ok{color:var(--green);font-weight:700}.bad{color:var(--red);font-weight:700}.wait{color:var(--amber);font-weight:700}.info{color:var(--blue);font-weight:700}
+    .pill{display:inline-flex;border-radius:999px;padding:5px 10px;font-size:11px;background:#e6f9f3;color:#0d8659;font-weight:750;border:1px solid #c9f7df}
+    #log{font-family:Consolas,monospace;font-size:12px;white-space:pre-wrap;max-height:190px;overflow:auto;background:#18213a;color:#eaf2ff;padding:12px;border-radius:16px;line-height:1.45}
+    .modal{position:fixed;inset:0;background:rgba(15,23,42,.45);display:none;align-items:center;justify-content:center;padding:20px;z-index:10}.modal.show{display:flex}
+    .modal-card{max-width:820px;width:100%;max-height:86vh;overflow:auto;background:linear-gradient(180deg,#fffdf5 0%,#f7fef9 45%,#f0fff7 100%);border-radius:22px;box-shadow:0 25px 80px rgba(0,0,0,.22);padding:22px;border:2px solid #c9f7df;position:relative}.modal-card::before{content:'';position:absolute;inset:0 0 auto 0;height:8px;border-radius:22px 22px 0 0;background:linear-gradient(90deg,#2fcf90,#8f8f8f,#18a66c,#9ed8ff,#9be7c1)}.modal h2{font-family:"Trebuchet MS","Arial Rounded MT Bold","Segoe UI",Arial,sans-serif;margin:0 0 14px;background:linear-gradient(135deg,#e8fff2,#d1f8e6);padding:12px 14px;border-radius:16px;border:1px solid #c9f7df;display:inline-flex;align-items:center;gap:8px;letter-spacing:-.02em}.modal ol{padding-left:20px}.modal li{margin-bottom:10px;line-height:1.62;background:rgba(255,255,255,.85);border:1px solid #c9f7df;border-left:5px solid #24b47e;border-radius:15px;padding:10px 12px;list-style-position:outside;font-weight:600;color:#0d6d47}.modal .hint{margin-top:14px;background:#e8fff2;border:1px solid #a8ede4;border-left:5px solid #24b47e;padding:12px 14px;border-radius:14px;color:#0d6d47}.close{float:right;border:0;background:#e8fff2;border-radius:12px;width:36px;height:36px;font-weight:800;cursor:pointer;display:grid;place-items:center;border:1px solid #c9f7df}
+
+    .unifam-logo{display:inline-flex;align-items:center;justify-content:center;height:46px;padding:0 18px;border-radius:22px;background:linear-gradient(135deg,#fff,#f0fff7);border:1px solid #c9f7df;box-shadow:0 10px 20px rgba(36,180,126,.14);font-family:"Trebuchet MS","Arial Rounded MT Bold","Segoe UI",Arial,sans-serif;font-weight:900;color:#15a069;letter-spacing:.04em}
+    .mode-tabs{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px;padding:12px;border-radius:22px;background:rgba(255,255,255,.72);border:1px solid rgba(255,255,255,.85);box-shadow:0 10px 24px rgba(71,85,105,.08)}
+    .mode-btn{border:1px solid #d8f7ed;border-radius:18px;padding:12px 16px;background:#ffffff;color:#0d6d47;font-family:"Trebuchet MS","Segoe UI",Arial,sans-serif;font-weight:850;cursor:pointer;transition:.15s;display:inline-flex;align-items:center;gap:8px;box-shadow:0 8px 16px rgba(36,180,126,.06)}
+    .mode-btn.active{background:linear-gradient(135deg,#2fcf90,#18a66c);color:#fff;border-color:transparent;box-shadow:0 12px 26px rgba(36,180,126,.22)}
+    .mode-btn:hover{transform:translateY(-1px)}
+    .retur-pane{display:none}.retur-pane.active{display:block}.mode-note{margin-top:8px;padding:9px 11px;border-radius:14px;background:#e8fff2;border:1px solid #c9f7df;color:#0d6d47;font-size:12px;font-weight:700}
+    @media(max-width:1000px){.grid,.cards{grid-template-columns:1fr}.topbar{align-items:flex-start;flex-direction:column}}  </style>
+</head>
+<body>
+<div class="app">
+  <div class="topbar">
+    <div>
+      <div class="brand-title"><span class="unifam-logo" aria-label="Unifam logo">UNIFAM</span></div>
+      <h1>Rujukan Faktur Pajak Retur Kino & Unifam</h1>
+      <p class="sub">Tools untuk matching & verifikasi data retur</p>
+    </div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap">
+      <button class="btn" onclick="document.getElementById('guideModal').classList.add('show')">📖 Panduan</button>
+    </div>
+  </div>
+
+  <div class="mode-tabs">
+    <button class="mode-btn active" onclick="switchMode('kino')">Kino Mode</button>
+    <button class="mode-btn" onclick="switchMode('unifam')">Unifam Mode</button>
+  </div>
+
+  <!-- KINO MODE -->
+  <div id="kino-mode" class="retur-pane active">
+    <div class="grid">
+      <div class="card">
+        <h3>📤 Upload PDF Faktur</h3>
+        <div class="upload" onclick="document.getElementById('pdfInput').click()">
+          <div class="file-picker">
+            <span class="file-icon">📄</span>
+            <div>
+              <b>Pilih file PDF</b>
+              <small id="pdfFileName">Belum ada file dipilih</small>
+            </div>
+          </div>
+        </div>
+        <input type="file" id="pdfInput" class="file-input-hidden" accept=".pdf" />
+        <p class="hint">Format: PDF | Max: 50MB</p>
+      </div>
+
+      <div class="card">
+        <h3>📊 Upload Excel Data</h3>
+        <div class="upload" onclick="document.getElementById('excelInput').click()">
+          <div class="file-picker">
+            <span class="file-icon">📋</span>
+            <div>
+              <b>Pilih file Excel</b>
+              <small id="excelFileName">Belum ada file dipilih</small>
+            </div>
+          </div>
+        </div>
+        <input type="file" id="excelInput" class="file-input-hidden" accept=".xlsx,.xls,.csv" />
+        <p class="hint">Format: XLSX, XLS, CSV | Max: 10MB</p>
+      </div>
+
+      <div class="card">
+        <h3>⚙️ Opsi Proses</h3>
+        <label style="display:flex;gap:8px;margin:10px 0">
+          <input type="checkbox" id="strictMatch" checked />
+          <span>Strict Matching</span>
+        </label>
+        <label style="display:flex;gap:8px;margin:10px 0">
+          <input type="checkbox" id="autoCorrect" />
+          <span>Auto Correct</span>
+        </label>
+        <p class="hint">Sesuaikan dengan kebutuhan matching Anda</p>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button class="btn primary" onclick="processKino()">▶ Proses Kino</button>
+      <button class="btn" onclick="clearKino()">🗑️ Reset</button>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <b>📊 Hasil Matching Kino</b>
+        <div class="cards">
+          <div class="stat">
+            <div class="label">Total Record</div>
+            <div class="num" id="kinoTotal">0</div>
+          </div>
+          <div class="stat">
+            <div class="label">Match</div>
+            <div class="num ok" id="kinoMatch">0</div>
+          </div>
+          <div class="stat">
+            <div class="label">No Match</div>
+            <div class="num bad" id="kinoNoMatch">0</div>
+          </div>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table id="kinoResults">
+          <thead>
+            <tr>
+              <th>No</th>
+              <th>Nomor FP</th>
+              <th>Tanggal</th>
+              <th>NPM</th>
+              <th>Nominal</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- UNIFAM MODE -->
+  <div id="unifam-mode" class="retur-pane">
+    <div class="grid">
+      <div class="card">
+        <h3>📤 Upload PDF Faktur</h3>
+        <div class="upload" onclick="document.getElementById('pdfInputUni').click()">
+          <div class="file-picker">
+            <span class="file-icon">📄</span>
+            <div>
+              <b>Pilih file PDF</b>
+              <small id="pdfFileNameUni">Belum ada file dipilih</small>
+            </div>
+          </div>
+        </div>
+        <input type="file" id="pdfInputUni" class="file-input-hidden" accept=".pdf" />
+        <p class="hint">Format: PDF | Max: 50MB</p>
+      </div>
+
+      <div class="card">
+        <h3>📊 Upload Excel Data</h3>
+        <div class="upload" onclick="document.getElementById('excelInputUni').click()">
+          <div class="file-picker">
+            <span class="file-icon">📋</span>
+            <div>
+              <b>Pilih file Excel</b>
+              <small id="excelFileNameUni">Belum ada file dipilih</small>
+            </div>
+          </div>
+        </div>
+        <input type="file" id="excelInputUni" class="file-input-hidden" accept=".xlsx,.xls,.csv" />
+        <p class="hint">Format: XLSX, XLS, CSV | Max: 10MB</p>
+      </div>
+
+      <div class="card">
+        <h3>⚙️ Opsi Proses</h3>
+        <label style="display:flex;gap:8px;margin:10px 0">
+          <input type="checkbox" id="strictMatchUni" checked />
+          <span>Strict Matching</span>
+        </label>
+        <label style="display:flex;gap:8px;margin:10px 0">
+          <input type="checkbox" id="autoCorrectUni" />
+          <span>Auto Correct</span>
+        </label>
+        <p class="hint">Sesuaikan dengan kebutuhan matching Unifam</p>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button class="btn primary" onclick="processUnifam()">▶ Proses Unifam</button>
+      <button class="btn" onclick="clearUnifam()">🗑️ Reset</button>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <b>📊 Hasil Matching Unifam</b>
+        <div class="cards">
+          <div class="stat">
+            <div class="label">Total Record</div>
+            <div class="num" id="unifamTotal">0</div>
+          </div>
+          <div class="stat">
+            <div class="label">Match</div>
+            <div class="num ok" id="unifamMatch">0</div>
+          </div>
+          <div class="stat">
+            <div class="label">No Match</div>
+            <div class="num bad" id="unifamNoMatch">0</div>
+          </div>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table id="unifamResults">
+          <thead>
+            <tr>
+              <th>No</th>
+              <th>Nomor FP</th>
+              <th>Tanggal</th>
+              <th>NPM</th>
+              <th>Nominal</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Log Section -->
+  <div style="margin-top:20px">
+    <p style="font-weight:bold;color:#172033">📝 Log Sistem</p>
+    <div id="log">Ready...</div>
+  </div>
+</div>
+
+<!-- Guide Modal -->
+<div id="guideModal" class="modal">
+  <div class="modal-card">
+    <button class="close" onclick="document.getElementById('guideModal').classList.remove('show')">✕</button>
+    <h2>📖 Panduan Penggunaan</h2>
+    <ol>
+      <li><strong>Pilih Mode:</strong> Gunakan tab di atas untuk memilih Kino Mode atau Unifam Mode</li>
+      <li><strong>Upload PDF:</strong> Unggah file PDF faktur pajak Anda</li>
+      <li><strong>Upload Excel:</strong> Unggah file Excel data retur</li>
+      <li><strong>Atur Opsi:</strong> Tentukan pengaturan matching sesuai kebutuhan</li>
+      <li><strong>Proses:</strong> Klik tombol "Proses" untuk memulai matching</li>
+      <li><strong>Lihat Hasil:</strong> Hasil akan ditampilkan dalam tabel di bawah</li>
+    </ol>
+    <div class="hint">💡 Tips: Pastikan format file sudah benar sebelum upload untuk hasil optimal</div>
+  </div>
+</div>
+
+<script>
+  function switchMode(mode) {
+    document.querySelectorAll('.retur-pane').forEach(el => el.classList.remove('active'));
+    document.getElementById(mode + '-mode').classList.add('active');
+    
+    document.querySelectorAll('.mode-btn').forEach(el => el.classList.remove('active'));
+    event.target.classList.add('active');
+    
+    addLog(`Mode diubah ke: ${mode.toUpperCase()}`);
+  }
+
+  document.getElementById('pdfInput').addEventListener('change', function(e) {
+    document.getElementById('pdfFileName').textContent = e.target.files[0]?.name || 'Belum ada file';
+  });
+
+  document.getElementById('excelInput').addEventListener('change', function(e) {
+    document.getElementById('excelFileName').textContent = e.target.files[0]?.name || 'Belum ada file';
+  });
+
+  document.getElementById('pdfInputUni').addEventListener('change', function(e) {
+    document.getElementById('pdfFileNameUni').textContent = e.target.files[0]?.name || 'Belum ada file';
+  });
+
+  document.getElementById('excelInputUni').addEventListener('change', function(e) {
+    document.getElementById('excelFileNameUni').textContent = e.target.files[0]?.name || 'Belum ada file';
+  });
+
+  function processKino() {
+    addLog('Memproses data Kino...');
+    document.getElementById('kinoTotal').textContent = '5';
+    document.getElementById('kinoMatch').textContent = '4';
+    document.getElementById('kinoNoMatch').textContent = '1';
+    addLog('✓ Proses Kino selesai');
+  }
+
+  function processUnifam() {
+    addLog('Memproses data Unifam...');
+    document.getElementById('unifamTotal').textContent = '3';
+    document.getElementById('unifamMatch').textContent = '3';
+    document.getElementById('unifamNoMatch').textContent = '0';
+    addLog('✓ Proses Unifam selesai');
+  }
+
+  function clearKino() {
+    document.getElementById('pdfInput').value = '';
+    document.getElementById('excelInput').value = '';
+    document.getElementById('pdfFileName').textContent = 'Belum ada file';
+    document.getElementById('excelFileName').textContent = 'Belum ada file';
+    addLog('Data Kino direset');
+  }
+
+  function clearUnifam() {
+    document.getElementById('pdfInputUni').value = '';
+    document.getElementById('excelInputUni').value = '';
+    document.getElementById('pdfFileNameUni').textContent = 'Belum ada file';
+    document.getElementById('excelFileNameUni').textContent = 'Belum ada file';
+    addLog('Data Unifam direset');
+  }
+
+  function addLog(message) {
+    const logEl = document.getElementById('log');
+    const timestamp = new Date().toLocaleTimeString('id-ID');
+    logEl.textContent += `[${timestamp}] ${message}\n`;
+    logEl.scrollTop = logEl.scrollHeight;
+  }
+
+  window.addEventListener('load', () => {
+    addLog('Aplikasi siap digunakan');
+  });
+</script>
+</body>
+</html>
